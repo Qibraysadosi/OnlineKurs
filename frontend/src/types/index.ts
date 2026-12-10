@@ -285,6 +285,21 @@ export interface PaymentCreatePayload {
   course_id: number;
 }
 
+/** Real payment gateways the backend can redirect to. */
+export type PaymentGateway = "click" | "payme";
+
+/** GET /payments/providers: configured gateways; `test_mode` enables the no-money test checkout. */
+export interface PaymentProviders {
+  providers: PaymentGateway[];
+  test_mode: boolean;
+}
+
+/** POST /payments/{id}/checkout response: send the browser to `redirect_url`. */
+export interface CheckoutRedirect {
+  payment: Payment;
+  redirect_url: string;
+}
+
 export interface AdminUserUpdatePayload {
   role?: Role;
   is_active?: boolean;

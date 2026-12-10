@@ -1,0 +1,42 @@
+# OnlineKurs bitta serverda: ilova va Caddy (Let's Encrypt orqali avtomatik HTTPS).
+#   cd deploy && cp .env.example .env   # so'ng .env ni to'ldiring
+#   docker compose up -d --build
+name: onlinekurs
+
+services:
+  app:
+    build:
+      context: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      BACKEND_URL: ${SITE_URL:?SITE_URL is not set in deploy/.env}
+      FRONTEND_URL: ${SITE_URL}
+      CORS_ORIGINS: ${SITE_URL}
+    volumes:
+      - data:/app/data
+      - uploads:/app/uploads
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN is not set in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  uploads:
+  caddy_data:
+  caddy_config:

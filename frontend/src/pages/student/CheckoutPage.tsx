@@ -10,12 +10,13 @@ import { Alert, EmptyState, Skeleton, buttonClassName } from "@/components/ui";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useToast } from "@/hooks/useToast";
 import { sleep } from "@/lib/utils";
-import type { Payment } from "@/types";
+import type { Payment, PaymentGateway } from "@/types";
 import { CheckoutForm } from "./components/CheckoutForm";
 import { CheckoutSuccess } from "./components/CheckoutSuccess";
-import { OrderSummary } from "./components/OrderSummary";
+import { GatewayOptions } from "./components/GatewayOptions";
+import { OrderSummary, type CheckoutMode } from "./components/OrderSummary";
 
-/** Small pause so the mock gateway feels like it is doing something. */
+/** Small pause so the test checkout feels like it is doing something. */
 const MOCK_PROCESSING_MS = 900;
 
 function CheckoutSkeleton() {
@@ -58,6 +59,34 @@ export default function CheckoutPage() {
   const needsPayment = Boolean(course && course.price > 0 && !course.has_access && !course.is_enrolled);
   const paymentsQuery = useQuery({ queryKey: queryKeys.payments, queryFn: paymentsApi.mine, enabled: needsPayment });
   const pendingPayment = paymentsQuery.data?.find((p) => p.course.id === course?.id && p.status === "pending") ?? null;
+  const providersQuery = useQuery({
+    queryKey: queryKeys.paymentProviders,
+    queryFn: paymentsApi.providers,
+    enabled: needsPayment,
+    staleTime: 5 * 60_000,
+  });
+  const providers = providersQuery.data?.providers ?? [];
+  const testMode = providersQuery.data?.test_mode ?? false;
+  const mode: CheckoutMode = providers.length > 0 ? "gateway" : testMode ? "test" : "unavailable";
+
+  const [redirecting, setRedirecting] = useState<PaymentGateway | null>(null);
+  const gateway = useMutation({
+    mutationFn: async ({ courseId, provider }: { courseId: number; provider: PaymentGateway }) => {
+      const payment = pendingPayment ?? (await paymentsApi.create({ course_id: courseId }));
+      return paymentsApi.checkout(payment.id, provider);
+    },
+    onMutate: ({ provider }) => setRedirecting(provider),
+    // Leave `redirecting` set: the browser is navigating to the gateway's page.
+    onSuccess: ({ redirect_url }) => window.location.assign(redirect_url),
+    onError: (err) => {
+      setRedirecting(null);
+      toast.error(getErrorMessage(err));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.payments });
+      if (isAxiosError(err) && err.response?.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.course(slug) });
+      }
+    },
+  });
 
   const pay = useMutation({
     mutationFn: async (courseId: number) => {
@@ -163,19 +192,55 @@ export default function CheckoutPage() {
     );
   }
 
+  if (providersQuery.isPending) {
+    return (
+      <div className="animate-in">
+        <PageHeader title="To'lov" description="Buyurtmangiz tayyorlanmoqda..." breadcrumbs={breadcrumbs} />
+        <CheckoutSkeleton />
+      </div>
+    );
+  }
+
+  if (providersQuery.isError) {
+    return <ErrorFallback message={getErrorMessage(providersQuery.error)} onRetry={() => providersQuery.refetch()} />;
+  }
+
   return (
     <div className="animate-in">
       <PageHeader title="To'lov" description="Buyurtmani tasdiqlang va darslarni darhol boshlang." breadcrumbs={breadcrumbs} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="min-w-0 space-y-4">
-          {pendingPayment && (
+          {pendingPayment && mode !== "unavailable" && (
             <Alert tone="info" title="Kutilayotgan to'lov topildi">
-              №{pendingPayment.id} raqamli to'lovingiz yakunlanmagan edi — uni hozir tasdiqlaysiz.
+              №{pendingPayment.id} raqamli to'lovingiz yakunlanmagan edi — uni hozir davom ettirasiz.
             </Alert>
           )}
-          <CheckoutForm amount={course.price} submitting={pay.isPending} onSubmit={() => pay.mutate(course.id)} />
+          {providers.length > 0 && (
+            <GatewayOptions
+              providers={providers}
+              amount={course.price}
+              redirecting={redirecting}
+              onSelect={(provider) => gateway.mutate({ courseId: course.id, provider })}
+            />
+          )}
+          {testMode && (
+            <>
+              {providers.length > 0 && (
+                <p className="pt-2 text-center text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">yoki sinov uchun</p>
+              )}
+              <CheckoutForm amount={course.price} submitting={pay.isPending} onSubmit={() => pay.mutate(course.id)} />
+            </>
+          )}
+          {mode === "unavailable" && (
+            <Alert tone="warning" title="Onlayn to'lov hali ulanmagan">
+              Bu kursni sotib olish uchun biz bilan bog'laning:{" "}
+              <a href="mailto:info@onlinekurs.uz" className="ok-focus rounded font-medium underline">
+                info@onlinekurs.uz
+              </a>
+            </Alert>
+          )}
         </div>
-        <OrderSummary course={course} />
+        <OrderSummary course={course} mode={mode} />
       </div>
     </div>
   );

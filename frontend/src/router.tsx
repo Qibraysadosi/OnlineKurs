@@ -24,6 +24,7 @@ const LearnPage = lazy(() => import("@/pages/student/LearnPage"));
 const CheckoutPage = lazy(() => import("@/pages/student/CheckoutPage"));
 const ProfilePage = lazy(() => import("@/pages/student/ProfilePage"));
 const PaymentsPage = lazy(() => import("@/pages/student/PaymentsPage"));
+const PaymentStatusPage = lazy(() => import("@/pages/student/PaymentStatusPage"));
 
 // Teacher
 const TeacherDashboardPage = lazy(() => import("@/pages/teacher/TeacherDashboardPage"));
@@ -71,6 +72,7 @@ const studentRoutes: RouteObject[] = [
   { path: "checkout/:slug", element: <Lazy><CheckoutPage /></Lazy> },
   { path: "profile", element: <Lazy><ProfilePage /></Lazy> },
   { path: "payments", element: <Lazy><PaymentsPage /></Lazy> },
+  { path: "payments/:id", element: <Lazy><PaymentStatusPage /></Lazy> },
 ];
 
 /** Full-height learning pages under <LearnLayout> + <RequireAuth>. */

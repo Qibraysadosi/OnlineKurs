@@ -1,0 +1,6 @@
+# DOMAIN deploy/.env dan olinadi. Haqiqiy domen bepul HTTPS sertifikatini avtomatik oladi;
+# ":80" esa server IP manzilida oddiy HTTP beradi (domensiz birinchi sinov uchun).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8000
+}

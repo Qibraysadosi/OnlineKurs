@@ -17,8 +17,16 @@ function Row({ icon, label, value }: { icon: ReactNode; label: string; value: Re
   );
 }
 
+export type CheckoutMode = "gateway" | "test" | "unavailable";
+
+const MODE_NOTES: Record<CheckoutMode, string> = {
+  gateway: "To'lov Click yoki Payme orqali xavfsiz amalga oshiriladi, kurs darhol ochiladi.",
+  test: "Bu test to'lov: haqiqiy pul yechilmaydi, kurs darhol ochiladi.",
+  unavailable: "Onlayn to'lov ulangach, kursni shu sahifadan sotib olishingiz mumkin bo'ladi.",
+};
+
 /** Sticky "Buyurtma" card on the checkout page. */
-export function OrderSummary({ course }: { course: CourseDetail }) {
+export function OrderSummary({ course, mode = "gateway" }: { course: CourseDetail; mode?: CheckoutMode }) {
   return (
     <Card flush className="overflow-hidden lg:sticky lg:top-24">
       <CourseCover course={course} />
@@ -57,7 +65,7 @@ export function OrderSummary({ course }: { course: CourseDetail }) {
 
         <p className="mt-4 inline-flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
-          Bu test to'lov: haqiqiy pul yechilmaydi, kurs darhol ochiladi.
+          {MODE_NOTES[mode]}
         </p>
       </div>
     </Card>

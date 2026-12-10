@@ -44,6 +44,12 @@ function formatTime(iso: string): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+/** Second line under the date: the gateway that handled the money (paid or refunded), otherwise the time. */
+function paymentMeta(payment: Payment): string {
+  const settled = payment.status === "paid" || payment.status === "refunded";
+  return settled && payment.provider ? providerLabel(payment.provider) : formatTime(payment.created_at);
+}
+
 /** Per-status actions: continue learning, finish or cancel a pending checkout, revisit the course. */
 function PaymentActions({ payment, onCancel }: { payment: Payment; onCancel: (payment: Payment) => void }) {
   return (
@@ -213,7 +219,7 @@ export default function PaymentsPage() {
                     </Badge>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {formatDate(payment.paid_at ?? payment.created_at)} ·{" "}
-                      {payment.status === "paid" ? providerLabel(payment.provider) : formatTime(payment.created_at)}
+                      {paymentMeta(payment)}
                     </p>
                   </div>
                   <PaymentActions payment={payment} onCancel={setCancelTarget} />
@@ -255,7 +261,7 @@ export default function PaymentsPage() {
                       <TD className="whitespace-nowrap text-slate-600 dark:text-slate-400">
                         <span className="block">{formatDate(payment.paid_at ?? payment.created_at)}</span>
                         <span className="block text-xs text-slate-400 dark:text-slate-500">
-                          {payment.status === "paid" ? providerLabel(payment.provider) : formatTime(payment.created_at)}
+                          {paymentMeta(payment)}
                         </span>
                       </TD>
                       <TD align="right">

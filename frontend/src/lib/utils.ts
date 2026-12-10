@@ -138,10 +138,13 @@ export function paymentStatusLabel(status: PaymentStatus): string {
 
 const PROVIDER_LABELS: Record<string, string> = {
   mock: "Test to'lov",
+  click: "Click",
+  payme: "Payme",
 };
 
-/** Backend payment provider code -> user-facing label ("mock" -> "Test to'lov"). */
+/** Backend payment provider code -> user-facing label ("payme" -> "Payme", "" -> "—"). */
 export function providerLabel(provider: string): string {
+  if (!provider) return "—";
   return PROVIDER_LABELS[provider] ?? provider;
 }
 

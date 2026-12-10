@@ -27,6 +27,8 @@ export const queryKeys = {
   lesson: (id: number) => ["lesson", id] as const,
   enrollments: ["enrollments"] as const,
   payments: ["payments"] as const,
+  payment: (id: number) => ["payments", id] as const,
+  paymentProviders: ["payment-providers"] as const,
   teacher: {
     all: ["teacher"] as const,
     courses: ["teacher", "courses"] as const,

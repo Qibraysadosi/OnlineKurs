@@ -22,7 +22,8 @@ from app.services.catalog import (
     payments_out,
 )
 from app.services import storage
-from app.services.enrollments import ensure_enrollment, remove_enrollment
+from app.services.enrollments import ensure_enrollment
+from app.services.payments import refund_payment
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -232,16 +233,7 @@ def update_payment(
             payment.paid_at = utcnow()
         ensure_enrollment(db, payment.user_id, payment.course_id)
     elif payload.status == PaymentStatus.refunded:
-        other_paid = db.execute(
-            select(Payment.id).where(
-                Payment.user_id == payment.user_id,
-                Payment.course_id == payment.course_id,
-                Payment.id != payment.id,
-                Payment.status == PaymentStatus.paid,
-            )
-        ).first()
-        if other_paid is None:
-            remove_enrollment(db, payment.user_id, payment.course_id)
+        refund_payment(db, payment)
     db.commit()
     db.refresh(payment)
     return payment_out(db, payment)

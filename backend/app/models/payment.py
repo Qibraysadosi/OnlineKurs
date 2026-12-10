@@ -30,7 +30,8 @@ class Payment(PkCreatedMixin, Base):
         nullable=False,
         index=True,
     )
-    provider: Mapped[str] = mapped_column(String(30), default="mock", nullable=False)
+    # "" until the buyer picks a gateway: "click", "payme" or "mock" (test checkout).
+    provider: Mapped[str] = mapped_column(String(30), default="", nullable=False)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="payments")

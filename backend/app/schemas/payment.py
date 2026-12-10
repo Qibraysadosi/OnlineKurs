@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel
 
 from app.models.enums import PaymentStatus
@@ -23,3 +25,22 @@ class PaymentCreate(BaseModel):
 
 class PaymentStatusUpdate(BaseModel):
     status: PaymentStatus
+
+
+GatewayName = Literal["click", "payme"]
+
+
+class PaymentProviders(BaseModel):
+    """Gateways the checkout may offer; `test_mode` adds the no-money test checkout."""
+
+    providers: list[GatewayName]
+    test_mode: bool
+
+
+class CheckoutStart(BaseModel):
+    provider: GatewayName
+
+
+class CheckoutRedirect(BaseModel):
+    payment: PaymentOut
+    redirect_url: str

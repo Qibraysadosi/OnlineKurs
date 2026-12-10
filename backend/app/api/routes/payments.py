@@ -10,18 +10,20 @@ from app.api.common import (
     get_payment_or_404,
     get_visible_course_or_404,
 )
+from app.core.config import settings
 from app.core.deps import CurrentUser, DbSession
-from app.db.base import utcnow
 from app.models import Payment, PaymentStatus
 from app.schemas.payment import PaymentCreate, PaymentOut
 from app.services.access import is_enrolled
 from app.services.catalog import payment_out, payments_out
 from app.services.enrollments import ensure_enrollment
+from app.services.payments import settle_payment
 
 router = APIRouter(tags=["payments"])
 
 NOT_PAYMENT_OWNER = "Bu to'lov sizga tegishli emas"
 ALREADY_ENROLLED = "Siz bu kursga allaqachon yozilgansiz"
+TEST_MODE_OFF = "Test to'lov o'chirilgan. Click yoki Payme orqali to'lang"
 
 
 def _own_payment(db: DbSession, payment_id: int, user: CurrentUser) -> Payment:
@@ -80,6 +82,9 @@ def create_payment(
 
 @router.post("/payments/{payment_id}/confirm", response_model=PaymentOut)
 def confirm_payment(payment_id: IdPath, db: DbSession, user: CurrentUser) -> PaymentOut:
+    """Test checkout: marks the payment paid without any money. Only with PAYMENTS_TEST_MODE."""
+    if not settings.payments_test_mode:
+        raise forbidden(TEST_MODE_OFF)
     payment = _own_payment(db, payment_id, user)
     if payment.status in (PaymentStatus.failed, PaymentStatus.refunded):
         raise conflict("Bu to'lov bekor qilingan")
@@ -90,10 +95,7 @@ def confirm_payment(payment_id: IdPath, db: DbSession, user: CurrentUser) -> Pay
             db.commit()
             raise conflict(ALREADY_ENROLLED)
         # The price may have changed since checkout was opened: charge what the course costs now.
-        if payment.amount != payment.course.price:
-            payment.amount = payment.course.price
-        payment.status = PaymentStatus.paid
-        payment.paid_at = utcnow()
+        settle_payment(db, payment, "mock", amount=payment.course.price)
     ensure_enrollment(db, payment.user_id, payment.course_id)
     db.commit()
     db.refresh(payment)

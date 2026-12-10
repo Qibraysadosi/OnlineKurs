@@ -1,7 +1,13 @@
-"""Demo data: `python -m app.db.seed`. Idempotent — skips when the admin account exists."""
+"""Demo data: `python -m app.db.seed`. Idempotent — skips when the admin account exists.
 
+Development only: every demo account shares a publicly known password, so the command refuses
+to run with ENVIRONMENT=production (use `python -m app.db.create_admin` there).
+"""
+
+import argparse
 import logging
 import random
+import sys
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -32,6 +38,7 @@ from app.services.storage import public_url
 logger = logging.getLogger("onlinekurs.seed")
 
 ADMIN_EMAIL = "admin@onlinekurs.uz"
+STUDENT_EMAIL = "talaba@onlinekurs.uz"
 DEMO_PASSWORD = "Parol123!"
 SEED_IMAGES = ("glavniy.png", "wallhaven-pk25m9.png")
 
@@ -76,6 +83,14 @@ EXTRA_STUDENTS = [
     ("Kamola Ergasheva", "kamola@example.uz"),
     ("Sardor Mirzayev", "sardor@example.uz"),
 ]
+
+# Accounts the seed creates, all with DEMO_PASSWORD; production startup warns if any exist.
+DEMO_EMAILS = (
+    ADMIN_EMAIL,
+    *(email for email, *_ in TEACHERS),
+    STUDENT_EMAIL,
+    *(email for _, email in EXTRA_STUDENTS),
+)
 
 LESSON_DESCRIPTION = (
     "Bu darsda mavzuni amaliy misollar orqali ko'rib chiqamiz va uy vazifasini bajaramiz."
@@ -736,7 +751,7 @@ def seed(db: Session) -> bool:
         for email, name, phone, bio in TEACHERS
     }
     student = _create_user(
-        db, "talaba@onlinekurs.uz", "Aziz Toshmatov", UserRole.student, "+998901112233"
+        db, STUDENT_EMAIL, "Aziz Toshmatov", UserRole.student, "+998901112233"
     )
     extra_students = [
         _create_user(db, email, name, UserRole.student) for name, email in EXTRA_STUDENTS
@@ -805,6 +820,7 @@ def seed(db: Session) -> bool:
             course_id=refunded_course.id,
             amount=refunded_course.price,
             status=PaymentStatus.refunded,
+            provider="mock",
             created_at=now - timedelta(days=40),
             paid_at=now - timedelta(days=40),
         )
@@ -814,7 +830,21 @@ def seed(db: Session) -> bool:
     return True
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Demo ma'lumotlarni yaratish (development uchun).")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="production rejimida ham yaratish (xavfli: demo parollar hammaga ma'lum)",
+    )
+    args = parser.parse_args(argv)
+    if not settings.is_development and not args.force:
+        print(
+            "XATO: ENVIRONMENT=production. Demo akkauntlarning paroli hammaga ma'lum, shuning uchun "
+            "ular yaratilmaydi.\nAdministrator yaratish uchun: python -m app.db.create_admin",
+            file=sys.stderr,
+        )
+        return 1
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
@@ -822,7 +852,8 @@ def main() -> None:
     print(
         "Seed ma'lumotlari yaratildi." if created else "Seed allaqachon mavjud, o'tkazib yuborildi."
     )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

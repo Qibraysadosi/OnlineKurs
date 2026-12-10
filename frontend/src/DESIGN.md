@@ -95,7 +95,10 @@ import { authApi, coursesApi, lessonsApi, getErrorMessage, queryKeys } from "@/a
 | `enrollmentsApi` | `mine()` | `Enrollment[]` |
 | `paymentsApi` | `mine()` | `Payment[]` |
 | | `create({ course_id })` | `Payment` (pending) |
-| | `confirm(id)` | `Payment` (paid + enrollment created) |
+| | `get(id)` | `Payment` (own payment; 403 otherwise) |
+| | `providers()` | `PaymentProviders` (`providers: PaymentGateway[]` — "click" / "payme"; `test_mode`) |
+| | `checkout(id, provider)` | `CheckoutRedirect` (`payment`, `redirect_url` to send the browser to) |
+| | `confirm(id)` | `Payment` (test checkout only, when `test_mode`: paid + enrollment created) |
 | | `cancel(id)` | `Payment` (failed) |
 | `adminApi` | `stats()` | `AdminStats` |
 | | `users(params?: AdminUsersParams)` | `Paginated<UserPublic>` |
@@ -122,6 +125,8 @@ queryKeys.progress(courseId)         // ["progress",courseId]
 queryKeys.lesson(id)                 // ["lesson",id]
 queryKeys.enrollments                // ["enrollments"]
 queryKeys.payments                   // ["payments"]
+queryKeys.payment(id)                // ["payments", id] (status page polls it)
+queryKeys.paymentProviders           // ["payment-providers"]
 queryKeys.teacher.all / .courses / .stats
 queryKeys.admin.all / .stats / .users(params?) / .courses(params?) / .payments(params?)
 ```
@@ -353,7 +358,7 @@ const publicRoutes: RouteObject[] = [
 ];
 ```
 
-Groups: `publicRoutes` (MainLayout), `guestRoutes` (MainLayout + GuestOnly — login, register), `studentRoutes` (DashboardLayout + RequireAuth — dashboard, my-courses, checkout, profile, payments), `learnRoutes` (LearnLayout + RequireAuth — learn/:slug), `teacherRoutes` (DashboardLayout + RequireRole teacher — teacher, teacher/courses/new, teacher/courses/:id/edit), `adminRoutes` (DashboardLayout + RequireRole admin — admin, admin/users, admin/courses, admin/payments, admin/categories). Paths are absolute-from-root without leading slash. `*` → NotFoundPage is mounted under MainLayout. Vite emits one chunk per page group (`pages-public`, `pages-student`, `pages-teacher`, `pages-admin`), so a new page belongs in `src/pages/<group>/`. Access to `/learn/:slug` is enforced in the page: if `course.has_access` is false, `toast.error(...)` and `navigate(`/courses/${slug}`)`.
+Groups: `publicRoutes` (MainLayout), `guestRoutes` (MainLayout + GuestOnly — login, register), `studentRoutes` (DashboardLayout + RequireAuth — dashboard, my-courses, checkout, profile, payments, payments/:id — the page Click/Payme return the buyer to), `learnRoutes` (LearnLayout + RequireAuth — learn/:slug), `teacherRoutes` (DashboardLayout + RequireRole teacher — teacher, teacher/courses/new, teacher/courses/:id/edit), `adminRoutes` (DashboardLayout + RequireRole admin — admin, admin/users, admin/courses, admin/payments, admin/categories). Paths are absolute-from-root without leading slash. `*` → NotFoundPage is mounted under MainLayout. Vite emits one chunk per page group (`pages-public`, `pages-student`, `pages-teacher`, `pages-admin`), so a new page belongs in `src/pages/<group>/`. Access to `/learn/:slug` is enforced in the page: if `course.has_access` is false, `toast.error(...)` and `navigate(`/courses/${slug}`)`.
 
 ---
 
